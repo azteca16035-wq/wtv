@@ -228,6 +228,7 @@ table.t th{font-size:11px;color:var(--muted);font-weight:650;text-transform:uppe
 .cal button.rest{justify-content:center;padding-top:0}
 .cal button{position:relative}
 /* Stretch mark: a small belt tip (black end, red rank bar, white stripe), like the app icon. Each stretch this week is one stripe. */
+.mob-name .num{white-space:nowrap}.chip{white-space:nowrap}
 .bjj-note{display:block;margin-top:8px;padding:7px 10px;border-left:2px solid var(--c-bjj);background:rgba(255,255,255,.03);border-radius:0 8px 8px 0;font-size:13px;line-height:1.35;color:var(--muted, inherit);white-space:pre-line;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .bjj-note .faint{display:block;margin-bottom:2px}
 .belt{display:inline-flex;align-items:stretch;height:6px;border-radius:1.5px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.45);pointer-events:none;flex:none;vertical-align:middle}
@@ -580,6 +581,20 @@ const backReset = () => ({ name: "Tight back reset", note: "Optional · about 12
 ] });
 const OLD_BACK1 = "knees to chest|cat-cow|child's pose, side reach|lying twist|feet on the wall breathing|open book";
 const isBack = e => e && e.kind === "back";
+/* Pre-BJJ warm-up (Dec 2026): 10 min before class, with timers. Alex's older BJJ warm-up stays in program.bjj (Program tab). Not logged. */
+const bjjWarm = () => ({ name: "Pre-BJJ warm-up", note: "About 12 min before class · first round light, about 50%", items: [
+  mob("Jog, side shuffle, skips", "120 s", "Easy pace. Get warm and a light sweat, not tired.", 1),
+  mob("Leg swings and hip circles", "60 s", "Front-to-back and side-to-side swings, then big slow hip circles. Both legs.", 1),
+  mob("Adductor rock-backs", "15 s/side", "On all fours, one leg out to the side. Rock back until the inner thigh stretches. Easy range."),
+  mob("Cat-cow + rotations", "60 s", "On all fours. A few slow cat-cows, then hand behind your head and rotate the elbow up to the ceiling, both sides."),
+  mob("Arm circles + neck turns", "30 s", "Big arm circles both ways, then slow, gentle look left and right. No forcing."),
+  mob("Glute bridge, 2 s squeeze", "60 s", "Ribs down, squeeze 2 s at the top. Glutes, not your lower back."),
+  mob("Dead bug", "60 s", "Slow. Low back stays on the floor, breathe out on each rep."),
+  mob("Side plank", "30 s/side", "Straight line from head to feet, hips high. Easy effort."),
+  mob("Lunge with rotation", "30 s/side", "Step into a lunge and rotate your chest over the front leg. Smooth, controlled."),
+  mob("Hip escapes and easy sprawls", "60 s", "Shrimp down the mat, then a few light sprawls. Smooth, not fast."),
+  mob("Shadow shots", "60 s/side", "Right side first, then left. Start slow, finish fast. Train the left shot too. Running late: 30 s a side.", 1),
+] });
 /* Alex's BJJ warm-up, saved for when they're back on the mats. */
 const defaultBJJ = () => ({ name: "BJJ warm-up", note: "Warm, fast and ready, not tired.", sections: [
   { title: "Heat", time: "2 min", items: [mob("Shadow grappling", "2 min", "Stance switches, level changes, hand fighting, light sprawls. Nose breathing, light sweat, calm rhythm.")] },
@@ -699,6 +714,7 @@ function migrate() {
     }
     S.program.warm2V = 1; changed = true;
   }
+  if (!S.program.bjjWarm) { S.program.bjjWarm = bjjWarm(); changed = true; }
   if (!S.program.backReset || (S.program.backReset.items || []).map(m => String(m.name || "").toLowerCase()).join("|") === OLD_BACK1) { S.program.backReset = backReset(); changed = true; }
   if (S.v !== 2) { S.v = 2; changed = true; }
   return changed;
@@ -1059,7 +1075,7 @@ function consistencyCard() {
 const holdSpec = m => { const mt = String(m.dose || "").match(/(\d+)(?:\s*[–-]\s*\d+)?\s*s\b/); return mt ? { sec: Number(mt[1]), sides: /side/.test(m.dose) ? 2 : 1 } : null; };
 let hold = null;
 const SWITCH_MS = 20000;
-function holdItems(list) { return list === "stretch" ? (S.program.stretch || {}).items || [] : list === "back" ? (S.program.backReset || {}).items || [] : list === "mob" && draft ? (dayById(draft.dayId) || {}).mobility || [] : []; }
+function holdItems(list) { return list === "stretch" ? (S.program.stretch || {}).items || [] : list === "bjjw" ? (S.program.bjjWarm || {}).items || [] : list === "back" ? (S.program.backReset || {}).items || [] : list === "mob" && draft ? (dayById(draft.dayId) || {}).mobility || [] : []; }
 function startHold(list, i) {
   const sp = holdSpec(holdItems(list)[i] || {}); if (!sp) return;
   hold = { list, i, sec: sp.sec, sides: sp.sides, side: 1, endAt: Date.now() + sp.sec * 1000, paused: false, left: 0, gapUntil: 0 };
@@ -1070,6 +1086,7 @@ function finishHold() {
   const { list, i } = hold; hold = null; alertCue(3);
   if (list === "stretch") { ui.stretchDone = ui.stretchDone || []; ui.stretchDone[i] = true; }
   else if (list === "back") { ui.backDone = ui.backDone || []; ui.backDone[i] = true; }
+  else if (list === "bjjw") { ui.bwDone = ui.bwDone || []; ui.bwDone[i] = true; }
   else if (list === "mob" && draft) { draft.mob = draft.mob || []; draft.mob[i] = true; saveDraft(); }
   if (!wantAwake()) keepAwake(false);
   render();
@@ -1085,6 +1102,18 @@ function checkItems(items, done, cues, act, quick, list) {
   return `<ul class="check-list">${items.map((m, i) => quick && !m.quick ? "" : `<li class="mob"><button class="cb ${done[i] ? "on" : ""}" data-act="${act}" data-i="${i}" aria-label="Done">${done[i] ? I.checkSm : ""}</button><div class="grow"><button class="mob-name" data-act="${act}Cue" data-i="${i}" aria-expanded="${!!cues[i]}"><span>${esc(m.name)}</span><span class="muted num">${esc(m.dose || "")}</span></button>${cues[i] && m.cue ? `<div class="mob-cue">${esc(m.cue)}</div>` : ""}${hold && list && hold.list === list && hold.i === i ? holdHTML() : ""}</div>${list && holdSpec(m) ? `<button class="play-btn ${hold && hold.list === list && hold.i === i ? "on" : ""}" data-act="holdGo" data-l="${list}" data-i="${i}" aria-label="Start timer">${I.play}</button>` : ""}</li>`).join("")}</ul>`;
 }
 const quickBtn = (items, on, act) => items.some(m => m.quick) ? `<button class="chip ${on ? "on" : ""}" data-act="${act}">${on ? "Showing quick version" : "Short on time?"}</button>` : "";
+function bjjWarmCard() {
+  const r = S.program.bjjWarm; if (!r || !r.items || !r.items.length) return "";
+  const sd = ui.bwDone || (ui.bwDone = []), cue = ui.bwCue || (ui.bwCue = {}), vis = r.items.map((m, i) => i).filter(i => !ui.bwQuick || r.items[i].quick), n = vis.filter(i => sd[i]).length;
+  let h = `<div class="card"><button class="row between" style="width:100%" data-act="bwToggle"><div style="text-align:left"><h3>${esc(r.name)}</h3><div class="muted small">${esc(r.note || "")}</div></div>
+    <span class="row small muted">${n ? `<b class="num" style="color:var(--text)">${n}/${vis.length}</b>` : ""}${ui.bwOpen ? I.chevUp : I.chevDown}</span></button>`;
+  if (ui.bwOpen) {
+    h += `<div class="row between" style="margin-top:10px"><span class="faint tiny">Tap ▶ for a timer</span><span class="row" style="gap:6px">${n ? `<button class="chip" data-act="bwReset">Start over</button>` : ""}${r.items.some(m => m.quick) ? `<button class="chip ${ui.bwQuick ? "on" : ""}" data-act="bwQuick">${ui.bwQuick ? "Late version" : "Running late?"}</button>` : ""}</span></div>`;
+    h += checkItems(r.items, sd, cue, "bwItem", ui.bwQuick, "bjjw");
+    h += n === vis.length ? `<div class="muted small" style="margin-top:10px">Warm. First round light, about 50%.</div>` : "";
+  }
+  return h + `</div>`;
+}
 function backCard() {
   const r = S.program.backReset; if (!r || !r.items || !r.items.length) return "";
   const t = todayISO(), today = S.stretchLog.some(e => isBack(e) && e.date === t);
@@ -1154,6 +1183,7 @@ function viewToday() {
     h += `<div class="card hero"><div class="eyebrow" style="margin:0">Up next</div><div class="row between" style="gap:14px;margin-top:6px"><div class="grow"><div class="disp">${esc(d.name)}</div><div class="muted small">${info}</div><div class="faint small" style="margin-top:4px">${esc(sug.why)}</div></div><span class="badge" style="background:${dayColor(d)}">${badgeText(d)}</span></div>
       <button class="btn block primary" style="margin-top:16px" data-act="start" data-id="${esc(d.id)}">Start ${esc(d.name)}</button></div>`;
   }
+  h += bjjWarmCard();
   { const wk = streakInfo().week.b || 0, bj = sortedSessions().filter(isBjj), lastB = bj[bj.length - 1], noted = bj.filter(s => (s.notes || "").trim()).pop();
     h += `<button class="card day-btn" data-act="bjjLog"><span class="badge" style="background:var(--c-bjj);${noted ? "align-self:flex-start;" : ""}width:40px;height:40px;font-size:13px;border-radius:12px">BJJ</span>
       <span class="grow"><b style="font-size:15.5px">Log BJJ</b><span class="muted small" style="display:block">No-gi · Gi · Wrestling · Open mat</span>
@@ -2193,6 +2223,11 @@ function onClick(ev) {
     case "bjj": draft.bjjHard = !draft.bjjHard; saveDraft(); render(); break;
     case "stretchToggle": ui.stretchOpen = !ui.stretchOpen; render(); break;
     case "backToggle": ui.backOpen = !ui.backOpen; render(); break;
+    case "bwToggle": ui.bwOpen = !ui.bwOpen; render(); break;
+    case "bwItem": ui.bwDone = ui.bwDone || []; ui.bwDone[Number(ds.i)] = !ui.bwDone[Number(ds.i)]; render(); break;
+    case "bwItemCue": ui.bwCue = ui.bwCue || {}; ui.bwCue[ds.i] = !ui.bwCue[ds.i]; render(); break;
+    case "bwReset": ui.bwDone = []; render(); break;
+    case "bwQuick": ui.bwQuick = !ui.bwQuick; render(); break;
     case "backItem": ui.backDone = ui.backDone || []; ui.backDone[Number(ds.i)] = !ui.backDone[Number(ds.i)]; render(); break;
     case "backItemCue": ui.backCue = ui.backCue || {}; ui.backCue[ds.i] = !ui.backCue[ds.i]; render(); break;
     case "backQuick": ui.backQuick = !ui.backQuick; render(); break;
